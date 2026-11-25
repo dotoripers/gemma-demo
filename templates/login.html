@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>인포스캐너 로그인</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --panel-bg: #ffffff;
+            --text-color: #2c3e50;
+            --sub-text: #606266;
+            --border-color: #dcdfe6;
+            --field-bg: #fafafa;
+            --primary: #409eff;
+            --primary-hover: #66b1ff;
+            --danger: #f56c6c;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #1a1a1a;
+                --panel-bg: #2d2d2d;
+                --text-color: #e0e0e0;
+                --sub-text: #a0a0a0;
+                --border-color: #444444;
+                --field-bg: #222222;
+                --primary: #3375b3;
+                --primary-hover: #409eff;
+            }
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+        .card {
+            width: 100%;
+            max-width: 360px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            padding: 28px 24px;
+            box-sizing: border-box;
+        }
+        h1 { font-size: 20px; margin: 0 0 4px 0; }
+        .sub { font-size: 13px; color: var(--sub-text); margin: 0 0 20px 0; }
+        label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px 12px;
+            margin-bottom: 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 15px;
+            background: var(--field-bg);
+            color: var(--text-color);
+            outline: none;
+        }
+        input:focus { border-color: var(--primary); }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #fff;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover { background: var(--primary-hover); }
+        button:disabled { background: #c0c4cc; cursor: not-allowed; }
+        .error { min-height: 20px; margin: 0 0 12px 0; font-size: 13px; color: var(--danger); }
+        .note { margin: 16px 0 0 0; font-size: 12px; color: var(--sub-text); line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <form class="card" id="login-form" autocomplete="on">
+        <h1>인포스캐너</h1>
+        <p class="sub">등록된 계정으로 로그인하세요.</p>
+
+        <label for="user-id">ID</label>
+        <input type="text" id="user-id" name="username" autocomplete="username" autocapitalize="off"
+               spellcheck="false" maxlength="32" required autofocus>
+
+        <label for="password">비밀번호</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" maxlength="256" required>
+
+        <p class="error" id="error" role="alert"></p>
+        <button type="submit" id="submit-btn">로그인</button>
+        <p class="note">같은 ID로 다른 곳에서 로그인하면 이전 접속은 끊어집니다.</p>
+    </form>
+
+    <script>
+        const form = document.getElementById('login-form');
+        const idField = document.getElementById('user-id');
+        const passwordField = document.getElementById('password');
+        const errorEl = document.getElementById('error');
+        const submitBtn = document.getElementById('submit-btn');
+
+        form.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            errorEl.textContent = '';
+            submitBtn.disabled = true;
+            try {
+                const response = await fetch('/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: idField.value.trim(), password: passwordField.value })
+                });
+                let data = {};
+                try { data = await response.json(); } catch (e) { /* JSON이 아닌 응답 */ }
+                if (response.ok) {
+                    window.location.replace('/');
+                    return;
+                }
+                errorEl.textContent = data.error || `로그인에 실패했습니다. (HTTP ${response.status})`;
+                passwordField.value = '';
+                passwordField.focus();
+            } catch (e) {
+                errorEl.textContent = '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

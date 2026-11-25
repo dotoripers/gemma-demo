@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>인포스캐너 - GEMMA 문서 번역 및 분석</title>
+    <!-- 마크다운 파싱(marked) + HTML 정화(DOMPurify). 버전을 고정했고, CDN이 막혀도 일반 텍스트로 표시됩니다. -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --container-bg: #ffffff;
+            --text-color: #2c3e50;
+            --sub-text: #606266;
+            --border-color: #dcdfe6;
+            --panel-bg: #ffffff;
+            --chat-bg: #fafafa;
+            --model-msg-bg: #ffffff;
+            --primary: #409eff;
+            --primary-hover: #66b1ff;
+            --danger: #f56c6c;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1a1a;
+            --container-bg: #2d2d2d;
+            --text-color: #e0e0e0;
+            --sub-text: #a0a0a0;
+            --border-color: #444444;
+            --panel-bg: #2d2d2d;
+            --chat-bg: #222222;
+            --model-msg-bg: #333333;
+            --primary: #3375b3;
+            --primary-hover: #409eff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto 15px auto;
+        }
+
+        h2 {
+            color: var(--text-color);
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .theme-toggle-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-left: 10px;
+        }
+
+        .header-actions { display: flex; align-items: center; gap: 8px; }
+        .user-label { font-size: 13px; color: var(--sub-text); white-space: nowrap; }
+
+        /* 전체 화면 좌우 분할 컨테이너 */
+        .main-wrapper {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .panel {
+            flex: 1;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            height: 100%;
+            border: 1px solid var(--border-color);
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--text-color);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        textarea#source-text {
+            flex: 1;
+            width: 100%;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            box-sizing: border-box;
+            font-family: inherit;
+            margin-bottom: 6px;
+            background: var(--chat-bg);
+            color: var(--text-color);
+        }
+        textarea#source-text:focus {
+            border-color: var(--primary);
+        }
+
+        .char-counter {
+            align-self: flex-end;
+            font-size: 12px;
+            color: var(--sub-text);
+            margin-bottom: 10px;
+        }
+        .char-counter.over {
+            color: var(--danger);
+            font-weight: bold;
+        }
+
+        .input-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+        }
+
+        .option-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            color: var(--sub-text);
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--sub-text);
+            margin-top: -6px;
+        }
+
+        select, input[type="file"] {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            font-size: 13px;
+            outline: none;
+            background: var(--chat-bg);
+            color: var(--text-color);
+            max-width: 60%;
+        }
+
+        #chat-box {
+            flex: 1;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+            background: var(--chat-bg);
+            margin-bottom: 12px;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        #chat-box h1, #chat-box h2, #chat-box h3 {
+            margin-top: 10px;
+            margin-bottom: 8px;
+            color: var(--text-color);
+        }
+
+        #chat-box table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 10px 0;
+        }
+        #chat-box th, #chat-box td {
+            border: 1px solid var(--border-color);
+            padding: 6px 10px;
+            font-size: 13px;
+        }
+        #chat-box th {
+            background-color: var(--border-color);
+        }
+
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"]#user-input {
+            flex: 1;
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            background: var(--chat-bg);
+            color: var(--text-color);
+        }
+        input[type="text"]#user-input:focus {
+            border-color: var(--primary);
+        }
+
+        button.action-btn {
+            padding: 12px 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        button.action-btn:hover {
+            background: var(--primary-hover);
+        }
+        button.action-btn:disabled {
+            background: #c0c4cc;
+            cursor: not-allowed;
+        }
+
+        .user-msg {
+            font-weight: bold;
+            color: var(--primary);
+            margin-top: 15px;
+            margin-bottom: 5px;
+        }
+        .model-msg {
+            color: var(--text-color);
+            margin-bottom: 15px;
+            background: var(--model-msg-bg);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--sub-text);
+            padding: 3px 8px;
+            font-size: 11px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .copy-btn:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .upload-note {
+            color: #67c23a;
+            font-size: 13px;
+            margin: 5px 0;
+        }
+
+        .attached-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: -4px;
+        }
+        .attached-list:empty { display: none; }
+        .chip {
+            background: var(--chat-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2px 6px 2px 10px;
+            font-size: 12px;
+            color: var(--text-color);
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .chip button {
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            color: var(--sub-text);
+            font-size: 12px;
+            padding: 0 4px;
+        }
+        .chip button:hover { color: var(--danger); }
+
+        /* 툴팁 용어 밑줄 스타일 */
+        .tooltip-term {
+            border-bottom: 1.5px dotted var(--primary);
+            cursor: help;
+        }
+
+        /* 화면 잘림 방지 동적 툴팁 박스 스타일 */
+        #global-tooltip {
+            position: fixed;
+            display: none;
+            background: #2c3e50;
+            color: #ffffff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            line-height: 1.4;
+            max-width: 280px;
+            z-index: 9999;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+            pointer-events: none;
+            word-break: keep-all;
+            white-space: normal;
+        }
+
+        [data-theme="dark"] #global-tooltip {
+            background: #3a4d61;
+            color: #f0f0f0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #ccc;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 모바일: 좌우 분할 대신 위아래로 쌓기 */
+        @media (max-width: 800px) {
+            body { height: auto; min-height: 100vh; padding: 12px; }
+            .main-wrapper { flex-direction: column; overflow: visible; }
+            .panel { height: auto; min-height: 360px; }
+            textarea#source-text { min-height: 160px; }
+            #chat-box { min-height: 260px; max-height: 60vh; }
+            h2 { font-size: 18px; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+    <div class="header-bar">
+        <h2>인포스캐너 (Gemma 문서 분석 및 번역)</h2>
+        <div class="header-actions">
+            <span id="user-label" class="user-label"></span>
+            <button class="theme-toggle-btn" id="theme-btn" onclick="toggleTheme()">🌙 다크 모드</button>
+            <button class="theme-toggle-btn" id="logout-btn" onclick="logout()" style="display:none">로그아웃</button>
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <!-- 왼쪽 패널: 원본 문서 입력 및 파일 업로드 -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>📄 원본 문서 / 텍스트 입력</span>
+            </div>
+            <textarea id="source-text" placeholder="분석할 문서 본문을 이곳에 붙여넣으세요..."></textarea>
+            <div class="char-counter" id="char-counter">0 / 2,000자</div>
+
+            <div class="input-options">
+                <div class="option-group">
+                    <label for="file-input"><strong>파일 첨부 (PDF/TXT):</strong></label>
+                    <input type="file" id="file-input" accept=".pdf,.txt" onchange="uploadFile()">
+                </div>
+                <div class="hint">업로드한 문서는 이 화면의 질문에만 참고되며, 일정 시간이 지나면 서버에서 자동 삭제됩니다. (최대 3개, 파일당 15MB)</div>
+                <div class="attached-list" id="attached-list"></div>
+                <div class="option-group">
+                    <label for="level-select"><strong>지식 수준:</strong></label>
+                    <select id="level-select">
+                        <option value="입문자">입문자</option>
+                        <option value="일반인" selected>일반인</option>
+                        <option value="전공자">전공자</option>
+                        <option value="전문가">전문가</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 패널: 분석 결과 및 대화 -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>💬 분석 및 요약 결과</span>
+            </div>
+
+            <div id="chat-box"><div id="placeholder">왼쪽에 원본 문서를 넣거나 파일을 업로드한 뒤, 아래에 추가 요청사항을 입력하세요!</div></div>
+
+            <div class="chat-input-area">
+                <input type="text" id="user-input" placeholder="추가 요청 (예: 핵심 내용이 드러나도록 요약해줘)...">
+                <button class="action-btn" id="send-btn" onclick="sendMessage()">분석 / 전송</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 화면 잘림 방지 동적 툴팁 오버레이 -->
+    <div id="global-tooltip"></div>
+
+    <script>
+        // ---------------- 설정 ----------------
+        // 본문 입력 상한: 서버의 N_CTX(기본 4096)에 맞춘 값입니다. 서버 N_CTX를 올리면 함께 올리세요.
+        const MAX_SOURCE_CHARS = 2000;
+        const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;   // 서버 MAX_CONTENT_LENGTH(15MB)와 같게 유지
+        const MAX_CLIENT_HISTORY = 8;                // 서버에는 최근 대화만 보냄 (서버도 최근 4개만 사용)
+        const ALLOWED_EXT = ['pdf', 'txt'];
+        const MAX_ATTACHED_FILES = 3;                // 서버가 질문 하나에 쓰는 첨부 문서 수와 같게 유지
+        const MIN_TERM_LENGTH = 2;                   // 한 글자 용어는 본문 곳곳에 걸려서 툴팁에서 제외
+
+        let chatHistory = [];
+        let isSending = false;
+        let attachedFiles = [];                      // 질문과 함께 보낼 업로드 문서 [{id, name}]
+
+        const globalTooltip = document.getElementById('global-tooltip');
+        const sourceTextEl = document.getElementById('source-text');
+        const counterEl = document.getElementById('char-counter');
+        const inputField = document.getElementById('user-input');
+        const chatBox = document.getElementById('chat-box');
+
+        // ---------------- 공통 유틸 ----------------
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        function escapeRegExp(text) {
+            return text.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        }
+
+        function clearPlaceholder() {
+            const placeholder = document.getElementById('placeholder');
+            if (placeholder) placeholder.remove();
+        }
+
+        function scrollChatToBottom(force) {
+            const nearBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 80;
+            if (force || nearBottom) chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function toggleTheme() {
+            const body = document.body;
+            const btn = document.getElementById('theme-btn');
+            if (body.getAttribute('data-theme') === 'light') {
+                body.setAttribute('data-theme', 'dark');
+                btn.innerText = '☀️ 라이트 모드';
+            } else {
+                body.setAttribute('data-theme', 'light');
+                btn.innerText = '🌙 다크 모드';
+            }
+        }
+
+        // ---------------- 로그인 상태 ----------------
+        function goToLogin(message) {
+            if (message) alert(message);
+            window.location.href = '/login';
+        }
+
+        // 401이면 로그인 화면으로 보냅니다. (같은 ID로 다른 곳에서 로그인하면 이전 접속은 끊어집니다)
+        function handleAuthFailure(response) {
+            if (response.status !== 401) return false;
+            goToLogin('로그인이 만료되었거나 같은 ID로 다른 곳에서 로그인되었습니다. 다시 로그인해 주세요.');
+            return true;
+        }
+
+        async function loadMe() {
+            try {
+                const response = await fetch('/me');
+                if (response.status === 401) { window.location.href = '/login'; return; }
+                const info = await response.json();
+                document.getElementById('user-label').textContent = `👤 ${info.id}`;
+                document.getElementById('logout-btn').style.display = '';
+            } catch (e) { /* 네트워크 오류는 무시: 이후 요청에서 다시 확인 */ }
+        }
+
+        async function logout() {
+            try { await fetch('/logout', { method: 'POST' }); } catch (e) { /* 이동은 그대로 진행 */ }
+            window.location.href = '/login';
+        }
+
+        // ---------------- 본문 글자 수 ----------------
+        function updateCounter() {
+            const length = sourceTextEl.value.trim().length;
+            counterEl.textContent = `${length.toLocaleString('ko-KR')} / ${MAX_SOURCE_CHARS.toLocaleString('ko-KR')}자`;
+            counterEl.classList.toggle('over', length > MAX_SOURCE_CHARS);
+        }
+        sourceTextEl.addEventListener('input', updateCounter);
+        updateCounter();
+
+        // ---------------- 복사 ----------------
+        // http(보안 컨텍스트가 아닌) 주소에서는 navigator.clipboard가 없으므로 예전 방식으로 대체합니다.
+        function legacyCopy(text) {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            document.body.removeChild(area);
+            return ok;
+        }
+
+        async function copyToClipboard(buttonElement) {
+            const msgBox = buttonElement.closest('.model-msg');
+            const responseText = msgBox.querySelector('.response-text').innerText;
+            let ok = false;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(responseText);
+                    ok = true;
+                }
+            } catch (e) { ok = false; }
+            if (!ok) ok = legacyCopy(responseText);
+            buttonElement.innerText = ok ? '복사 완료!' : '복사 실패';
+            setTimeout(() => { buttonElement.innerText = '복사'; }, 2000);
+        }
+
+        // ---------------- 툴팁 (마우스 + 터치) ----------------
+        function showTooltip(termEl) {
+            const text = termEl.getAttribute('data-tooltip');
+            if (!text) return;
+
+            globalTooltip.textContent = text;
+            globalTooltip.style.display = 'block';
+
+            const rect = termEl.getBoundingClientRect();
+            const tooltipRect = globalTooltip.getBoundingClientRect();
+
+            let top = rect.top - tooltipRect.height - 8;
+            let left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
+
+            if (top < 10) top = rect.bottom + 8;
+            if (left + tooltipRect.width > window.innerWidth - 10) {
+                left = window.innerWidth - tooltipRect.width - 10;
+            }
+            if (left < 10) left = 10;
+
+            globalTooltip.style.top = `${top}px`;
+            globalTooltip.style.left = `${left}px`;
+        }
+
+        function hideTooltip() {
+            globalTooltip.style.display = 'none';
+        }
+
+        document.addEventListener('mouseover', function (e) {
+            const termEl = e.target.closest && e.target.closest('.tooltip-term');
+            if (termEl) showTooltip(termEl);
+        });
+        document.addEventListener('mouseout', function (e) {
+            if (e.target.closest && e.target.closest('.tooltip-term')) hideTooltip();
+        });
+        // 터치 기기는 hover가 없으므로 탭하면 보이고, 다른 곳을 탭하면 사라집니다.
+        document.addEventListener('click', function (e) {
+            const termEl = e.target.closest && e.target.closest('.tooltip-term');
+            if (termEl) showTooltip(termEl); else hideTooltip();
+        });
+
+        // ---------------- 마크다운 렌더링 + 용어 사전 툴팁 ----------------
+        // marked는 HTML을 그대로 통과시키므로(웹 검색 결과를 모델이 옮길 수 있음) 반드시 정화합니다.
+        // 라이브러리를 못 불러오면 HTML 없이 일반 텍스트로만 표시합니다.
+        function renderMarkdown(text) {
+            try {
+                if (window.marked && window.DOMPurify) {
+                    return DOMPurify.sanitize(marked.parse(text));
+                }
+            } catch (e) { /* 아래 대체 표시 사용 */ }
+            return escapeHtml(text).replace(/\n/g, '<br>');
+        }
+
+        function collectTextNodes(root) {
+            const nodes = [];
+            (function walk(node) {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    nodes.push(node);
+                } else if (node.nodeType === Node.ELEMENT_NODE) {
+                    if (['SCRIPT', 'STYLE', 'TEXTAREA'].includes(node.tagName) ||
+                        node.classList.contains('tooltip-term')) {
+                        return;
+                    }
+                    Array.from(node.childNodes).forEach(walk);
+                }
+            })(root);
+            return nodes;
+        }
+
+        function parseAndApplyTooltips(rawText) {
+            let mainContent = rawText;
+            const dynamicDict = {};
+
+            // 답변 하단의 용어 사전(--- 이후) 분리. 서버도 첫 번째 '---' 줄을 구분선으로 취급합니다.
+            const sep = /(^|\n)[ \t]*-{3,}[ \t]*(\n|$)/.exec(rawText);
+            if (sep) {
+                mainContent = rawText.substring(0, sep.index);
+                const glossaryPart = rawText.substring(sep.index + sep[0].length);
+                for (const line of glossaryPart.split('\n')) {
+                    // - **용어**: 정의  /  - 용어: 정의 형태 모두 수용
+                    const match = line.match(/^[\s\-*0-9\.]+\*\*?([^*:]+)\*\*?\s*:\s*(.+)$/);
+                    if (!match) continue;
+                    const term = match[1].trim();
+                    const desc = match[2].trim();
+                    if (term.length >= MIN_TERM_LENGTH && desc) dynamicDict[term] = desc;
+                }
+            }
+
+            const parsedHtml = renderMarkdown(mainContent);
+            const keys = Object.keys(dynamicDict);
+            if (keys.length === 0) return parsedHtml;
+
+            const doc = new DOMParser().parseFromString(parsedHtml, 'text/html');
+            keys.sort((a, b) => b.length - a.length);   // 긴 용어를 먼저 처리해 중첩 충돌 방지
+
+            keys.forEach(term => {
+                const desc = dynamicDict[term];
+                const regex = new RegExp(`(${escapeRegExp(term)})`);   // g 플래그 없음: split/test 상태 문제 방지
+                collectTextNodes(doc.body).forEach(textNode => {
+                    const text = textNode.nodeValue;
+                    if (!regex.test(text)) return;
+                    // 문자열을 HTML로 다시 해석하지 않고 DOM 노드로 직접 만든다 (모델 출력이 마크업이 되지 않도록)
+                    const fragment = document.createDocumentFragment();
+                    text.split(regex).forEach((part, index) => {
+                        if (index % 2 === 1) {
+                            const span = document.createElement('span');
+                            span.className = 'tooltip-term';
+                            span.setAttribute('data-tooltip', desc);
+                            span.textContent = part;
+                            fragment.appendChild(span);
+                        } else if (part) {
+                            fragment.appendChild(document.createTextNode(part));
+                        }
+                    });
+                    textNode.parentNode.replaceChild(fragment, textNode);
+                });
+            });
+
+            return doc.body.innerHTML;
+        }
+
+        // ---------------- 첨부 문서 목록 ----------------
+        function renderAttached() {
+            const list = document.getElementById('attached-list');
+            list.textContent = '';
+            attachedFiles.forEach(file => {
+                const chip = document.createElement('span');
+                chip.className = 'chip';
+                chip.appendChild(document.createTextNode(`📎 ${file.name} `));
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = '✕';
+                remove.title = '이 문서를 질문에서 제외';
+                remove.setAttribute('aria-label', `${file.name} 첨부 해제`);
+                remove.addEventListener('click', () => detachFile(file.id));
+                chip.appendChild(remove);
+                list.appendChild(chip);
+            });
+        }
+
+        function detachFile(fileId) {
+            attachedFiles = attachedFiles.filter(file => file.id !== fileId);
+            renderAttached();
+        }
+
+        // ---------------- 파일 업로드 ----------------
+        async function uploadFile() {
+            const fileInput = document.getElementById('file-input');
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (!ALLOWED_EXT.includes(ext)) {
+                alert('PDF 또는 TXT 파일만 업로드할 수 있습니다.');
+                fileInput.value = '';
+                return;
+            }
+            if (file.size === 0) {
+                alert('빈 파일은 업로드할 수 없습니다.');
+                fileInput.value = '';
+                return;
+            }
+            // 서버 한도를 넘는 파일은 보내기 전에 막습니다 (큰 파일은 서버가 연결을 끊어 원인을 알 수 없게 됨).
+            if (file.size > MAX_UPLOAD_BYTES) {
+                const mb = (file.size / (1024 * 1024)).toFixed(1);
+                alert(`파일 크기는 15MB 이하여야 합니다. (선택한 파일: ${mb}MB)`);
+                fileInput.value = '';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            fileInput.disabled = true;
+
+            try {
+                const response = await fetch('/upload', { method: 'POST', body: formData });
+                if (handleAuthFailure(response)) return;
+                let result = {};
+                try { result = await response.json(); } catch (e) { /* JSON이 아닌 응답 */ }
+                if (!response.ok) {
+                    alert(result.error || `파일 업로드 실패 (HTTP ${response.status})`);
+                    return;
+                }
+                clearPlaceholder();
+                if (result.file_id) {
+                    attachedFiles.push({ id: result.file_id, name: file.name });
+                    attachedFiles = attachedFiles.slice(-MAX_ATTACHED_FILES);
+                    renderAttached();
+                }
+                // 화면에는 사용자가 고른 실제 파일명을 표시합니다.
+                chatBox.insertAdjacentHTML('beforeend',
+                    `<div class="upload-note">📎 [업로드 완료] ${escapeHtml(file.name)}</div>`);
+                scrollChatToBottom(true);
+            } catch (err) {
+                alert('파일 업로드 중 오류가 발생했습니다. 네트워크 상태를 확인해 주세요.');
+            } finally {
+                // 비워 두어야 같은 파일을 다시 선택해도 onchange가 동작합니다.
+                fileInput.value = '';
+                fileInput.disabled = false;
+            }
+        }
+
+        // ---------------- 질문 전송 ----------------
+        async function sendMessage() {
+            if (isSending) return;
+
+            const sourceText = sourceTextEl.value.trim();
+            const levelSelect = document.getElementById('level-select');
+            const sendBtn = document.getElementById('send-btn');
+
+            const prompt = inputField.value.trim();
+            const level = levelSelect.value;
+
+            if (!sourceText && !prompt && attachedFiles.length === 0) return;
+            if (sourceText.length > MAX_SOURCE_CHARS) {
+                alert(`본문은 ${MAX_SOURCE_CHARS.toLocaleString('ko-KR')}자 이하로 입력해 주세요. (현재 ${sourceText.length.toLocaleString('ko-KR')}자)`);
+                return;
+            }
+
+            clearPlaceholder();
+
+            let displayMsg = `[지식 수준: ${escapeHtml(level)}]`;
+            if (sourceText) displayMsg += ` [본문 입력됨: ${sourceText.length}자]`;
+            if (attachedFiles.length) displayMsg += ` [첨부 문서 ${attachedFiles.length}개 참고]`;
+            if (prompt) displayMsg += ` 요청 > ${escapeHtml(prompt)}`;
+            chatBox.insertAdjacentHTML('beforeend', `<div class="user-msg">${displayMsg}</div>`);
+
+            // 요청이 비어 있으면 기본 요청을 씁니다. 서버는 '[원본 문서 본문]…[사용자 요청사항]…' 형식에서
+            // 요청 부분만 따로 읽어 검색에 쓰므로, 이 형식(표지 문구)을 바꾸면 서버와 함께 바꿔야 합니다.
+            const effectivePrompt = prompt ||
+                (sourceText ? '위 문서를 분석하고 요약해주세요.' : '첨부한 문서를 분석하고 요약해주세요.');
+            let fullUserPrompt = effectivePrompt;
+            if (sourceText) {
+                fullUserPrompt = `[원본 문서 본문]\n${sourceText}\n\n[사용자 요청사항]\n${effectivePrompt}`;
+            }
+
+            // 현재 질문은 history에 넣지 않습니다(서버가 question을 따로 붙이므로 중복됨).
+            // 기록은 응답이 성공한 뒤에만 추가하고, 본문 전체 대신 짧은 형태로 저장합니다.
+            const payload = {
+                question: fullUserPrompt,
+                level: level,
+                history: chatHistory.slice(-MAX_CLIENT_HISTORY),
+                file_ids: attachedFiles.map(file => file.id)
+            };
+            const historyUserContent =
+                (sourceText ? `[본문 ${sourceText.length}자 첨부] ` : '') + effectivePrompt;
+
+            inputField.value = "";
+            isSending = true;
+            sendBtn.disabled = true;
+
+            const modelDiv = document.createElement('div');
+            modelDiv.className = 'model-msg';
+            modelDiv.innerHTML = `
+                <button class="copy-btn" onclick="copyToClipboard(this)">복사</button>
+                <strong>Gemma > </strong>
+                <span class="loading-indicator"><span class="loading-spinner"></span>문서를 분석 및 요약 중입니다...</span>
+                <div class="response-text" style="margin-top: 8px;"></div>
+            `;
+            chatBox.appendChild(modelDiv);
+            scrollChatToBottom(true);
+
+            const loadingIndicator = modelDiv.querySelector('.loading-indicator');
+            const responseContainer = modelDiv.querySelector('.response-text');
+
+            let rawText = "";
+            let renderQueued = false;
+
+            function renderNow() {
+                hideTooltip();   // 다시 그리면 마우스가 올라가 있던 요소가 사라지므로 툴팁도 닫음
+                responseContainer.innerHTML = parseAndApplyTooltips(rawText);
+                scrollChatToBottom(false);
+            }
+            // 토큰이 빠르게 들어오므로 화면 갱신은 프레임당 한 번만 합니다.
+            function scheduleRender() {
+                if (renderQueued) return;
+                renderQueued = true;
+                requestAnimationFrame(() => { renderQueued = false; renderNow(); });
+            }
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (handleAuthFailure(response)) {
+                    loadingIndicator.style.display = 'none';
+                    return;
+                }
+                if (!response.ok) {
+                    let message = "서버 오류 발생";
+                    try {
+                        const errorBody = await response.json();
+                        if (errorBody && errorBody.error) message = errorBody.error;
+                    } catch (e) { /* JSON이 아닌 응답 */ }
+                    throw new Error(message);
+                }
+
+                loadingIndicator.style.display = 'none';
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    rawText += decoder.decode(value, { stream: true });
+                    scheduleRender();
+                }
+                rawText += decoder.decode();   // 남은 바이트 처리
+                renderNow();
+
+                chatHistory.push({ role: "user", content: historyUserContent });
+                chatHistory.push({ role: "assistant", content: rawText });
+                if (chatHistory.length > MAX_CLIENT_HISTORY * 2) {
+                    chatHistory = chatHistory.slice(-MAX_CLIENT_HISTORY * 2);
+                }
+
+            } catch (err) {
+                loadingIndicator.style.display = 'none';
+                if (rawText) renderNow();
+                responseContainer.appendChild(document.createTextNode(
+                    ` [오류가 발생했습니다${err && err.message ? ': ' + err.message : ''}]`));
+            } finally {
+                isSending = false;
+                sendBtn.disabled = false;
+                inputField.focus();
+            }
+        }
+
+        // 한글 입력(IME) 조합 중의 Enter는 전송하지 않습니다.
+        loadMe();
+
+        inputField.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# 1. 보안 및 인증 데이터 (절대 공개 금지)
+users.json
+secret_key.bin
+
+# 2. 대용량 모델 및 설치 패키지 (GitHub 100MB 용량 제한 초과 방지)
+*.gguf
+*.deb
+
+# 3. 파이썬 가상환경 및 캐시/백업
+stepbackport/
+__pycache__/
+*.pyc
+*.save
+
+# 4. 개인 문서 및 업로드 데이터 (폴더 구조만 남기고 내부 파일 제외)
+uploads/*
+!uploads/.gitkeep
+documents/*
+!documents/.gitkeep
+knowledge_dir/*
+!knowledge_dir/.gitkeep
