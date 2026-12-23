@@ -64,7 +64,7 @@ USERS_FILE = os.getenv("USERS_FILE", "./users.json")             # manage_users.
 SECRET_KEY_FILE = os.getenv("SECRET_KEY_FILE", "./secret_key.bin")   # 세션 서명 키 (없으면 자동 생성)
 SESSION_IDLE_MINUTES = float(os.getenv("SESSION_IDLE_MINUTES", "60"))   # 이 시간 동안 아무 요청이 없으면 로그아웃 (0이면 끔)
 LOGIN_MAX_FAILS = int(os.getenv("LOGIN_MAX_FAILS", "5"))          # 같은 IP에서 연속 실패 허용 횟수
-LOGIN_LOCK_SECONDS = int(os.getenv("LOGIN_LOCK_SECONDS", "300"))  # 초과 시 잠그는 시간
+LOGIN_LOCK_SECONDS = int(os.getenv("LOGIN_LOCK_SECONDS", "0"))  # 초과 시 잠그는 시간
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"           # HTTPS로 접속할 때만 1 (http에서 1이면 로그인 유지가 안 됨)
 
 os.makedirs(DOCUMENT_DIR, exist_ok=True)
